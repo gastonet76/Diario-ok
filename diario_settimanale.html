@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2c2c2c">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diario Settimanale</title>
+<!-- jsPDF + autoTable for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #f5f0eb;
+    min-height: 100vh;
+    padding: 20px 12px 40px;
+  }
+
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem; color: #2c2c2c; letter-spacing: -0.5px;
+  }
+  header p {
+    font-size: 0.8rem; color: #888; margin-top: 4px;
+    font-weight: 300; letter-spacing: 0.5px; text-transform: uppercase;
+  }
+
+  .week-nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 16px; margin-bottom: 20px;
+  }
+  .week-nav button {
+    background: #2c2c2c; color: #fff; border: none;
+    width: 32px; height: 32px; border-radius: 50%;
+    font-size: 1rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  .week-nav button:hover { background: #555; }
+  #week-label {
+    font-size: 0.85rem; font-weight: 500; color: #444;
+    min-width: 180px; text-align: center;
+  }
+
+  .day-card {
+    background: #fff; border-radius: 16px;
+    margin-bottom: 14px; overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  }
+
+  .day-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: #2c2c2c; color: #fff;
+  }
+  .day-name { font-family: 'DM Serif Display', serif; font-size: 1.05rem; }
+
+  .water-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; font-weight: 500;
+    background: rgba(255,255,255,0.15); padding: 4px 10px;
+    border-radius: 20px; cursor: pointer; transition: background 0.2s; user-select: none;
+  }
+  .water-badge:hover { background: rgba(255,255,255,0.25); }
+  .water-count {
+    background: #fff; color: #2c2c2c; border-radius: 10px;
+    padding: 1px 7px; font-weight: 600; font-size: 0.78rem;
+    min-width: 18px; text-align: center;
+  }
+
+  .meals-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px; background: #f0ece7;
+  }
+
+  .meal-cell { background: #fff; padding: 10px 12px; }
+  .meal-label {
+    font-size: 0.65rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1px;
+    color: #aaa; margin-bottom: 5px;
+  }
+
+  .meal-cell textarea, .activity-row textarea {
+    width: 100%; border: none; outline: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem; color: #333;
+    resize: none; background: transparent;
+    line-height: 1.4; min-height: 44px;
+  }
+
+  .activity-row {
+    background: #faf8f5; padding: 10px 12px;
+    border-top: 1px solid #f0ece7;
+  }
+  .activity-row .meal-label { color: #c8a97e; }
+  .activity-row textarea { min-height: 32px; }
+
+  .suggestions {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    padding: 6px 0 2px;
+  }
+  .suggestion-chip {
+    background: #f0ece7; color: #555; border: none;
+    border-radius: 20px; padding: 4px 11px; font-size: 0.72rem;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer; transition: background 0.15s, color 0.15s; white-space: nowrap;
+  }
+  .suggestion-chip:hover, .suggestion-chip:active { background: #2c2c2c; color: #fff; }
+  .activity-row .suggestion-chip { background: #ede8e0; }
+  .activity-row .suggestion-chip:hover,
+  .activity-row .suggestion-chip:active { background: #c8a97e; color: #fff; }
+
+  .weight-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: #fff;
+    border-top: 1px solid #f0ece7;
+  }
+  .weight-row label {
+    font-size: 0.65rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1px;
+    color: #aaa; white-space: nowrap;
+  }
+  .weight-input-wrap {
+    display: flex; align-items: center; gap: 6px;
+    background: #f5f0eb; border-radius: 10px; padding: 5px 12px;
+  }
+  .weight-input-wrap input[type=number] {
+    border: none; outline: none; background: transparent;
+    font-family: 'DM Sans', sans-serif; font-size: 1rem;
+    font-weight: 600; color: #2c2c2c; width: 60px;
+    -moz-appearance: textfield;
+  }
+  .weight-input-wrap input[type=number]::-webkit-inner-spin-button,
+  .weight-input-wrap input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .weight-unit { font-size: 0.8rem; color: #888; font-weight: 500; }
+  .weight-trend { font-size: 0.85rem; margin-left: 4px; }
+
+  .actions {
+    display: flex; gap: 10px; margin-top: 20px;
+    justify-content: center; flex-wrap: wrap;
+  }
+  .btn {
+    padding: 10px 22px; border: none; border-radius: 30px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.82rem;
+    font-weight: 500; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary   { background: #2c2c2c; color: #fff; }
+  .btn-primary:hover { background: #444; }
+  .btn-danger    { background: #2c4a3e; color: #fff; }
+  .btn-danger:hover  { background: #3a6354; }
+  .btn-secondary { background: #fff; color: #2c2c2c; border: 1.5px solid #ddd; }
+  .btn-secondary:hover { background: #f5f0eb; }
+
+  .saved-toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #2c2c2c; color: #fff;
+    padding: 10px 24px; border-radius: 30px; font-size: 0.82rem;
+    transition: transform 0.3s ease; pointer-events: none; z-index: 999;
+  }
+  .saved-toast.show { transform: translateX(-50%) translateY(0); }
+
+  .day-0 .day-header { background: #2c4a3e; }
+  .day-1 .day-header { background: #3a2c4a; }
+  .day-2 .day-header { background: #4a2c2c; }
+  .day-3 .day-header { background: #2c3a4a; }
+  .day-4 .day-header { background: #4a3a2c; }
+  .day-5 .day-header { background: #2c4a4a; }
+  .day-6 .day-header { background: #4a4a2c; }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .week-nav, .actions, .suggestions { display: none !important; }
+    .day-card { box-shadow: none; border: 1px solid #ddd; page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Diario Settimanale</h1>
+  <p>Alimentazione &amp; Attività</p>
+</header>
+
+<div class="week-nav">
+  <button onclick="changeWeek(-1)">&#8592;</button>
+  <span id="week-label"></span>
+  <button onclick="changeWeek(1)">&#8594;</button>
+</div>
+
+<div id="days-container"></div>
+
+<div class="actions">
+  <button class="btn btn-primary"   onclick="saveData()">💾 Salva</button>
+  <button class="btn btn-danger"    onclick="exportPDF()">📄 Esporta PDF</button>
+  <button class="btn btn-secondary" onclick="clearWeek()">🗑 Cancella settimana</button>
+  <button class="btn btn-secondary" onclick="window.print()">🖨 Stampa</button>
+</div>
+
+<div class="saved-toast" id="toast">✓ Salvato!</div>
+
+<script>
+// ── Dati suggerimenti ─────────────────────────────────────────────
+const FOOD_BY_MEAL = {
+  col:    ['Caffè','Cappuccino','Latte','Yogurt','Muesli',"Fiocchi d'avena",'Pane tostato',
+           'Marmellata','Miele','Frutta fresca',"Succo d'arancia",'Uova strapazzate',
+           'Fette biscottate','Biscotti','Cornetto','Spremuta','Smoothie','Tè verde','Ricotta','Noci'],
+  spunt1: ['Frutta','Mela','Banana','Mandarino','Yogurt','Mandorle','Noci','Crackers',
+           'Barretta cereali','Carote','Hummus','Formaggio','Gallette di riso','Uovo sodo'],
+  pranzo: ['Pasta al pomodoro','Pasta al pesto','Riso in bianco','Risotto','Insalata mista',
+           'Pollo alla griglia','Pesce al forno','Minestrone','Zuppa di legumi',
+           'Carne alla griglia','Verdure grigliate','Piadina','Sandwich','Pasta e fagioli',
+           'Omelette','Salmone','Tonno','Insalata di farro','Pizza','Zucchine','Melanzane'],
+  spunt2: ['Frutta','Yogurt','Tè','Caffè','Crackers','Mandorle','Cioccolato fondente',
+           'Smoothie','Gallette','Mela','Banana','Hummus e verdure','Barretta proteica'],
+  cena:   ['Minestrone','Zuppa','Pollo al forno','Pesce','Pasta','Risotto',
+           'Carne alla griglia','Verdure al vapore','Insalata','Frittata',
+           'Lenticchie','Ceci','Salmone','Orata','Sogliola','Polpette',
+           'Scaloppine','Fagioli','Tofu','Uova'],
+};
+const VARIE = [
+  'Vitamina D','Integratori','Probiotici','Omega 3','Magnesio','Ferro','Melatonina',
+  'Collagene','Proteine in polvere','Ciclo mestruale','Mal di testa','Stanchezza',
+  'Umore buono','Umore basso','Dormito bene','Dormito male','Stress alto',
+  'Riposo','Gonfiore','Allergia','Raffreddore','Pressione ok'
+];
+const ACTIVITIES = [
+  'Camminata 30 min','Camminata 1 ora','Corsa 5 km','Corsa 10 km','Palestra','Yoga',
+  'Pilates','Nuoto','Ciclismo','Bici 30 min','Stretching','Allenamento a casa',
+  'Zumba','Crossfit','Meditazione','Escursione','Tennis','Calcetto','Danza',
+  'HIIT','Pesi','Riposo attivo','Giorno di riposo'
+];
+
+const DAYS  = ['LUNEDÌ','MARTEDÌ','MERCOLEDÌ','GIOVEDÌ','VENERDÌ','SABATO','DOMENICA'];
+const MEALS = [
+  { key:'col',    label:'Colazione' },
+  { key:'spunt1', label:'Spuntino mattina' },
+  { key:'pranzo', label:'Pranzo' },
+  { key:'spunt2', label:'Spuntino pomeriggio' },
+  { key:'cena',   label:'Cena' },
+  { key:'varie',  label:'Varie / Note' },
+];
+
+// ── LocalStorage helpers ──────────────────────────────────────────
+function getCustom(t) { try { return JSON.parse(localStorage.getItem('custom_'+t)||'[]'); } catch(e){ return []; } }
+function learn(t, txt) {
+  if (!txt || txt.length < 3) return;
+  const w = txt.split(/[,;\n]+/).map(s=>s.trim()).filter(s=>s.length>2);
+  localStorage.setItem('custom_'+t, JSON.stringify([...new Set([...w,...getCustom(t)])].slice(0,30)));
+}
+function filterPool(pool, q) {
+  if (!q) return pool.slice(0,8);
+  const last = q.split(/[,;\n]/).pop().trim().toLowerCase();
+  if (!last) return pool.slice(0,8);
+  const a = pool.filter(s=>s.toLowerCase().startsWith(last));
+  const b = pool.filter(s=>s.toLowerCase().includes(last) && !s.toLowerCase().startsWith(last));
+  return [...a,...b].slice(0,8);
+}
+function getSuggestions(key, val) {
+  const isAct = key==='attivita', isVar = key==='varie';
+  const base = isAct ? ACTIVITIES : isVar ? VARIE : (FOOD_BY_MEAL[key]||[]);
+  const ck   = isAct ? 'attivita' : isVar ? 'varie' : 'food';
+  return filterPool([...new Set([...getCustom(ck),...base])], val);
+}
+
+// ── Chip helpers ─────────────────────────────────────────────────
+function appendSuggestion(taId, val) {
+  const ta = document.getElementById(taId); if (!ta) return;
+  ta.value = ta.value.trim() ? ta.value.trim()+', '+val : val;
+  ta.focus(); refreshChips(taId); saveData();
+}
+function refreshChips(taId) {
+  const [di, mealKey] = taId.split('-');
+  const ta = document.getElementById(taId);
+  const box = document.getElementById('sug-'+taId);
+  if (!ta || !box) return;
+  box.innerHTML = buildChips(taId, mealKey, ta.value);
+}
+function buildChips(taId, key, val) {
+  return getSuggestions(key, val).map(c =>
+    `<button class="suggestion-chip" onclick="appendSuggestion('${taId}','${c.replace(/'/g,"\\'")}')"> ${c}</button>`
+  ).join('');
+}
+
+// ── Week helpers ─────────────────────────────────────────────────
+let currentWeekOffset = 0;
+let waterCounts = Array(7).fill(0);
+
+function getWeekKey(o) {
+  const now = new Date(), day = now.getDay();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - (day===0?6:day-1) + o*7);
+  return mon.toISOString().slice(0,10);
+}
+function getWeekDates(o) {
+  const now = new Date(), day = now.getDay();
+  const mon = new Date(now);
+  mon.setDate(now.getDate() - (day===0?6:day-1) + o*7);
+  return Array.from({length:7},(_,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i); return d; });
+}
+function fmt(d) { return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}); }
+function fmtFull(d) { return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+function loadData(k) { try { return JSON.parse(localStorage.getItem('diario_'+k)||'{}'); } catch(e){ return {}; } }
+
+// ── Save ─────────────────────────────────────────────────────────
+function saveData() {
+  const data = {};
+  DAYS.forEach((_,di) => {
+    data[di] = { water: waterCounts[di] };
+    MEALS.forEach(m => {
+      const el = document.getElementById(`${di}-${m.key}`);
+      if (el) {
+        data[di][m.key] = el.value;
+        learn(m.key==='varie'?'varie':'food', el.value);
+      }
+    });
+    const act = document.getElementById(`${di}-attivita`);
+    if (act) { data[di].attivita = act.value; learn('attivita', act.value); }
+    const wt = document.getElementById(`${di}-peso`);
+    if (wt) data[di].peso = wt.value;
+  });
+  localStorage.setItem('diario_'+getWeekKey(currentWeekOffset), JSON.stringify(data));
+  showToast('✓ Salvato!');
+}
+
+function clearWeek() {
+  if (!confirm('Cancellare tutti i dati di questa settimana?')) return;
+  localStorage.removeItem('diario_'+getWeekKey(currentWeekOffset));
+  renderWeek();
+}
+
+// ── PDF Export ────────────────────────────────────────────────────
+function exportPDF() {
+  saveData();
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const dates  = getWeekDates(currentWeekOffset);
+  const wkData = loadData(getWeekKey(currentWeekOffset));
+
+  const weekStr = `${fmtFull(dates[0])} – ${fmtFull(dates[6])}`;
+
+  // ── Header ──
+  doc.setFillColor(44, 74, 62);
+  doc.rect(0, 0, 297, 20, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Diario Alimentare Settimanale', 14, 8);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Settimana: ' + weekStr, 14, 14);
+  doc.text('Generato il ' + new Date().toLocaleDateString('it-IT'), 220, 14);
+
+  // ── Table ──
+  const colLabels = ['Colazione','Sp. mattina','Pranzo','Sp. pomeriggio','Cena','Varie/Note','Attività','Peso','Acqua'];
+  const colKeys   = ['col','spunt1','pranzo','spunt2','cena','varie','attivita','peso','water'];
+
+  const head = [['Giorno', ...colLabels]];
+  const body = DAYS.map((dayName, di) => {
+    const d = wkData[di] || {};
+    const dateStr = fmt(dates[di]);
+    const row = [`${dayName}\n${dateStr}`];
+    colKeys.forEach(k => {
+      if (k === 'water') row.push(d.water ? `${d.water} bic.` : '–');
+      else if (k === 'peso') row.push(d.peso ? `${d.peso} kg` : '–');
+      else row.push(d[k] || '–');
+    });
+    return row;
+  });
+
+  // Day header colors matching the app
+  const dayColors = [
+    [44,74,62],[58,44,74],[74,44,44],[44,58,74],[74,58,44],[44,74,74],[74,74,44]
+  ];
+
+  doc.autoTable({
+    startY: 24,
+    head,
+    body,
+    theme: 'grid',
+    styles: {
+      fontSize: 7,
+      cellPadding: 2.5,
+      valign: 'top',
+      lineColor: [220, 215, 210],
+      lineWidth: 0.2,
+      overflow: 'linebreak',
+      minCellHeight: 18,
+    },
+    headStyles: {
+      fillColor: [44, 44, 44],
+      textColor: 255,
+      fontStyle: 'bold',
+      fontSize: 7.5,
+      halign: 'center',
+    },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 22, halign: 'center' },
+      1: { cellWidth: 28 },
+      2: { cellWidth: 22 },
+      3: { cellWidth: 28 },
+      4: { cellWidth: 22 },
+      5: { cellWidth: 28 },
+      6: { cellWidth: 28 },
+      7: { cellWidth: 28 },
+      8: { cellWidth: 18, halign: 'center' },
+      9: { cellWidth: 16, halign: 'center' },
+    },
+    didParseCell(data) {
+      // Color day name cells
+      if (data.section === 'body' && data.column.index === 0) {
+        const c = dayColors[data.row.index] || [60,60,60];
+        data.cell.styles.fillColor = c;
+        data.cell.styles.textColor = [255,255,255];
+      }
+      // Alternate row tint
+      if (data.section === 'body' && data.column.index > 0 && data.row.index % 2 === 1) {
+        data.cell.styles.fillColor = [252, 249, 245];
+      }
+    },
+    margin: { left: 10, right: 10 },
+  });
+
+  // ── Footer ──
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(160);
+    doc.text('Diario Alimentare – uso personale', 14, 205);
+    doc.text(`Pagina ${i} di ${pageCount}`, 260, 205);
+  }
+
+  const filename = `diario_${getWeekKey(currentWeekOffset)}.pdf`;
+  doc.save(filename);
+  showToast('📄 PDF scaricato!');
+}
+
+// ── Render ───────────────────────────────────────────────────────
+function renderWeek() {
+  const wk    = getWeekKey(currentWeekOffset);
+  const dates = getWeekDates(currentWeekOffset);
+  const data  = loadData(wk);
+  waterCounts = Array(7).fill(0);
+  document.getElementById('week-label').textContent = `${fmt(dates[0])} – ${fmt(dates[6])}`;
+
+  const container = document.getElementById('days-container');
+  container.innerHTML = '';
+
+  DAYS.forEach((dayName, di) => {
+    const d = data[di] || {};
+    waterCounts[di] = d.water || 0;
+
+    const card = document.createElement('div');
+    card.className = `day-card day-${di}`;
+
+    card.innerHTML = `
+      <div class="day-header">
+        <span class="day-name">${dayName}
+          <span style="font-family:'DM Sans';font-size:0.7rem;font-weight:300;opacity:0.7"> ${fmt(dates[di])}</span>
+        </span>
+        <div class="water-badge" onclick="incrementWater(${di})">
+          <span>💧</span><span style="font-size:0.7rem">Acqua</span>
+          <span class="water-count" id="water-${di}">${waterCounts[di]}</span>
+        </div>
+      </div>`;
+
+    // Meals grid
+    const grid = document.createElement('div');
+    grid.className = 'meals-grid';
+    MEALS.forEach(m => {
+      const taId = `${di}-${m.key}`;
+      const val  = d[m.key] || '';
+      const cell = document.createElement('div');
+      cell.className = 'meal-cell';
+      cell.innerHTML = `
+        <div class="meal-label">${m.label}</div>
+        <textarea id="${taId}" placeholder="…" rows="2">${val}</textarea>
+        <div class="suggestions" id="sug-${taId}">${buildChips(taId, m.key, val)}</div>`;
+      grid.appendChild(cell);
+    });
+
+    // Activity row
+    const actId  = `${di}-attivita`;
+    const actVal = d.attivita || '';
+    const actRow = document.createElement('div');
+    actRow.className = 'activity-row';
+    actRow.innerHTML = `
+      <div class="meal-label">⚡ Attività</div>
+      <textarea id="${actId}" placeholder="Camminata, palestra, yoga…" rows="2">${actVal}</textarea>
+      <div class="suggestions" id="sug-${actId}">${buildChips(actId,'attivita',actVal)}</div>`;
+
+    // Weight row
+    const pesoVal = d.peso || '';
+    const pesoRow = document.createElement('div');
+    pesoRow.className = 'weight-row';
+    pesoRow.innerHTML = `
+      <label>⚖️ Peso</label>
+      <div class="weight-input-wrap">
+        <input type="number" id="${di}-peso" value="${pesoVal}"
+          placeholder="00.0" step="0.1" min="30" max="300"
+          oninput="updateTrend(${di})" onblur="saveData()">
+        <span class="weight-unit">kg</span>
+      </div>
+      <span class="weight-trend" id="trend-${di}"></span>`;
+
+    card.appendChild(grid);
+    card.appendChild(actRow);
+    card.appendChild(pesoRow);
+    container.appendChild(card);
+  });
+
+  // Live-filter listeners
+  DAYS.forEach((_,di) => {
+    [...MEALS.map(m=>`${di}-${m.key}`), `${di}-attivita`].forEach(taId => {
+      const ta = document.getElementById(taId);
+      if (ta) ta.addEventListener('input', () => refreshChips(taId));
+    });
+    setTimeout(() => updateTrend(di), 50);
+  });
+}
+
+function incrementWater(di) {
+  waterCounts[di] = (waterCounts[di]+1) % 13;
+  document.getElementById('water-'+di).textContent = waterCounts[di];
+}
+
+function updateTrend(di) {
+  const cur = parseFloat(document.getElementById(`${di}-peso`)?.value);
+  const el  = document.getElementById(`trend-${di}`);
+  if (!el) return;
+  for (let p = di-1; p >= 0; p--) {
+    const prev = parseFloat(document.getElementById(`${p}-peso`)?.value);
+    if (!isNaN(prev) && !isNaN(cur)) {
+      const diff = (cur-prev).toFixed(1);
+      el.textContent = diff>0 ? `▲ +${diff}` : diff<0 ? `▼ ${diff}` : '= stabile';
+      el.style.color = diff>0 ? '#c0392b' : diff<0 ? '#27ae60' : '#888';
+      return;
+    }
+  }
+  el.textContent = '';
+}
+
+function changeWeek(delta) { saveData(); currentWeekOffset += delta; renderWeek(); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+document.addEventListener('blur', e => {
+  if (e.target.tagName === 'TEXTAREA') saveData();
+}, true);
+
+renderWeek();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
